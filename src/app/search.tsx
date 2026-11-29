@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { DisclaimerBanner, PostOfficeCard } from '@/components/postal';
 import { AppButton } from '@/components/ui/AppButton';
@@ -10,52 +10,143 @@ import { AppInput } from '@/components/ui/AppInput';
 import { AppText } from '@/components/ui/AppText';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { colors, radius, spacing } from '@/constants/design-system';
-import { searchPostal } from '@/services/postalSearch';
+import {
+  lookupByPincode,
+  normalizePinInput,
+  searchByText,
+  validatePincode,
+} from '@/services/postalSearch';
 import { saveSearchHistoryItem } from '@/services/searchHistory';
 import type { PinSearchResult, PostOfficeRecord } from '@/types/postal';
 
-const QUICK_EXAMPLES = ['110001', '400001', '560001', 'Mumbai', 'Bengaluru'];
+type SearchMode = 'pincode' | 'text';
+
+const PIN_EXAMPLES = ['110001', '400001', '411001', '560001', '600001'];
+const TEXT_EXAMPLES = ['Mumbai', 'Bengaluru', 'Connaught Place'];
+
+function inferModeFromQuery(value: string): SearchMode {
+  const compact = normalizePinInput(value);
+  if (!compact) return 'pincode';
+  return /\d/.test(compact) ? 'pincode' : 'text';
+}
 
 export default function SearchScreen() {
   const params = useLocalSearchParams<{ q?: string }>();
   const initialQuery = typeof params.q === 'string' ? params.q : '';
 
+  const [searchMode, setSearchMode] = useState<SearchMode>(() => inferModeFromQuery(initialQuery));
   const [query, setQuery] = useState(initialQuery);
   const [result, setResult] = useState<PinSearchResult | null>(null);
   const [inputError, setInputError] = useState<string | undefined>();
+  const [isSearching, setIsSearching] = useState(false);
 
-  const runSearch = useCallback((rawQuery: string, recordHistory = true) => {
-    const trimmed = rawQuery.trim();
-    if (!trimmed) {
-      setInputError('Enter a 6-digit PIN code or a post office, district, or state name.');
-      setResult(null);
-      return;
-    }
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    setInputError(undefined);
-    const searchResult = searchPostal(trimmed, 50);
-    setResult(searchResult);
-
-    if (recordHistory && searchResult.found) {
-      const firstRecord = searchResult.records[0];
-      void saveSearchHistoryItem({
-        type: 'pin_search',
-        query: searchResult.normalizedQuery || trimmed,
-        pincode: searchResult.pincode ?? firstRecord?.pincode,
-        district: searchResult.district ?? firstRecord?.district,
-        state: searchResult.state ?? firstRecord?.state,
-        officeName: firstRecord?.officeName,
-        officeCount: searchResult.totalCount,
-      });
+  const clearPendingSearch = useCallback(() => {
+    if (searchTimerRef.current !== null) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
     }
   }, []);
 
   useEffect(() => {
+    return () => {
+      clearPendingSearch();
+    };
+  }, [clearPendingSearch]);
+
+  const executeSearch = useCallback(
+    (rawQuery: string, modeOverride?: SearchMode, recordHistory = true) => {
+      clearPendingSearch();
+      const activeMode = modeOverride ?? searchMode;
+
+      if (activeMode === 'pincode') {
+        const validation = validatePincode(rawQuery);
+        if (!validation.isValidFormat) {
+          setIsSearching(false);
+          setResult(null);
+          setInputError(validation.errorMessage ?? 'Please enter a valid 6-digit Indian PIN code.');
+          return;
+        }
+
+        setInputError(undefined);
+        setResult(null);
+        setIsSearching(true);
+
+        searchTimerRef.current = setTimeout(() => {
+          searchTimerRef.current = null;
+          const searchResult = lookupByPincode(validation.normalizedPin);
+          setResult(searchResult);
+          setIsSearching(false);
+
+          if (recordHistory && searchResult.found) {
+            const firstRecord = searchResult.records[0];
+            void saveSearchHistoryItem({
+              type: 'pin_search',
+              query: searchResult.normalizedQuery || validation.normalizedPin,
+              pincode: searchResult.pincode ?? firstRecord?.pincode,
+              district: searchResult.district ?? firstRecord?.district,
+              state: searchResult.state ?? firstRecord?.state,
+              officeName: firstRecord?.officeName,
+              officeCount: searchResult.totalCount,
+            });
+          }
+        }, 50);
+        return;
+      }
+
+      const trimmed = rawQuery.trim();
+      if (!trimmed) {
+        setIsSearching(false);
+        setResult(null);
+        setInputError('Please enter a post office, district, or state name.');
+        return;
+      }
+
+      setInputError(undefined);
+      setResult(null);
+      setIsSearching(true);
+
+      searchTimerRef.current = setTimeout(() => {
+        searchTimerRef.current = null;
+        const searchResult = searchByText(trimmed, 50);
+        setResult(searchResult);
+        setIsSearching(false);
+
+        if (recordHistory && searchResult.found) {
+          const firstRecord = searchResult.records[0];
+          void saveSearchHistoryItem({
+            type: 'pin_search',
+            query: searchResult.normalizedQuery || trimmed,
+            pincode: searchResult.pincode ?? firstRecord?.pincode,
+            district: searchResult.district ?? firstRecord?.district,
+            state: searchResult.state ?? firstRecord?.state,
+            officeName: firstRecord?.officeName,
+            officeCount: searchResult.totalCount,
+          });
+        }
+      }, 50);
+    },
+    [clearPendingSearch, searchMode]
+  );
+
+  useEffect(() => {
     if (initialQuery) {
+      const inferredMode = inferModeFromQuery(initialQuery);
+      setSearchMode(inferredMode);
       setQuery(initialQuery);
-      runSearch(initialQuery, true);
+      executeSearch(initialQuery, inferredMode, true);
     }
-  }, [initialQuery, runSearch]);
+  }, [initialQuery, executeSearch]);
+
+  const handleModeSwitch = (nextMode: SearchMode) => {
+    if (nextMode === searchMode) return;
+    clearPendingSearch();
+    setSearchMode(nextMode);
+    setInputError(undefined);
+    setResult(null);
+    setIsSearching(false);
+  };
 
   const handleVerifyOffice = (office: PostOfficeRecord) => {
     router.push({
@@ -68,6 +159,8 @@ export default function SearchScreen() {
       },
     });
   };
+
+  const examples = searchMode === 'pincode' ? PIN_EXAMPLES : TEXT_EXAMPLES;
 
   return (
     <ScreenContainer scrollable>
@@ -83,17 +176,50 @@ export default function SearchScreen() {
 
         <AppCard>
           <View style={styles.searchBox}>
+            <View style={styles.modeRow}>
+              <Pressable
+                onPress={() => handleModeSwitch('pincode')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: searchMode === 'pincode' }}
+                style={[styles.modePill, searchMode === 'pincode' && styles.modePillActive]}>
+                <AppText
+                  variant="caption"
+                  weight="semibold"
+                  color={searchMode === 'pincode' ? colors.textOnPrimary : colors.textSecondary}>
+                  PIN Code (6 Digits)
+                </AppText>
+              </Pressable>
+              <Pressable
+                onPress={() => handleModeSwitch('text')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: searchMode === 'text' }}
+                style={[styles.modePill, searchMode === 'text' && styles.modePillActive]}>
+                <AppText
+                  variant="caption"
+                  weight="semibold"
+                  color={searchMode === 'text' ? colors.textOnPrimary : colors.textSecondary}>
+                  Location / Office
+                </AppText>
+              </Pressable>
+            </View>
+
             <AppInput
-              label="Search PIN or Location"
-              placeholder="e.g. 110001, Connaught Place, Pune"
+              label={searchMode === 'pincode' ? '6-Digit PIN Code' : 'Post Office, District, or State'}
+              placeholder={
+                searchMode === 'pincode'
+                  ? 'e.g. 110001, 400001, 560001'
+                  : 'e.g. Connaught Place, Mumbai, Pune'
+              }
               value={query}
               onChangeText={(text) => {
                 setQuery(text);
                 if (inputError) setInputError(undefined);
               }}
               error={inputError}
+              autoCapitalize="none"
+              autoCorrect={false}
               returnKeyType="search"
-              onSubmitEditing={() => runSearch(query)}
+              onSubmitEditing={() => executeSearch(query)}
               leftAccessory={
                 <SymbolView
                   name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
@@ -105,9 +231,11 @@ export default function SearchScreen() {
                 query.length > 0 ? (
                   <Pressable
                     onPress={() => {
+                      clearPendingSearch();
                       setQuery('');
                       setResult(null);
                       setInputError(undefined);
+                      setIsSearching(false);
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Clear search query"
@@ -126,16 +254,17 @@ export default function SearchScreen() {
               title="Find Post Offices"
               variant="primary"
               fullWidth
-              onPress={() => runSearch(query)}
+              loading={isSearching}
+              onPress={() => executeSearch(query)}
             />
 
             <View style={styles.examplesRow}>
-              {QUICK_EXAMPLES.map((example) => (
+              {examples.map((example) => (
                 <Pressable
                   key={example}
                   onPress={() => {
                     setQuery(example);
-                    runSearch(example);
+                    executeSearch(example, searchMode);
                   }}
                   accessibilityRole="button"
                   style={({ pressed }) => [styles.exampleChip, pressed && styles.chipPressed]}>
@@ -148,7 +277,16 @@ export default function SearchScreen() {
           </View>
         </AppCard>
 
-        {result ? (
+        {isSearching ? (
+          <AppCard>
+            <View style={styles.emptyState}>
+              <ActivityIndicator size="small" color={colors.primaryBlue} />
+              <AppText variant="bodySmall" color={colors.textSecondary} align="center">
+                Searching verified postal records...
+              </AppText>
+            </View>
+          </AppCard>
+        ) : result ? (
           result.found ? (
             <View style={styles.resultsSection}>
               <View style={styles.resultsHeader}>
@@ -193,11 +331,12 @@ export default function SearchScreen() {
                   />
                 </View>
                 <AppText variant="subheading" weight="bold" align="center">
-                  No Matching Records
+                  No matching postal records.
                 </AppText>
                 <AppText variant="bodySmall" color={colors.textSecondary} align="center">
-                  {result.error ??
-                    `No post offices matched "${result.query}" in the verified dataset.`}
+                  {searchMode === 'pincode'
+                    ? `PIN code ${result.normalizedQuery} is not present in the offline PostWise dataset.`
+                    : result.error ?? `No post offices matched "${result.query}" in the verified dataset.`}
                 </AppText>
               </View>
             </AppCard>
@@ -216,7 +355,7 @@ export default function SearchScreen() {
                 Search Indian Postal Records
               </AppText>
               <AppText variant="bodySmall" color={colors.textSecondary} align="center">
-                Multiple post offices can share one PIN code. Enter a 6-digit PIN or location name to view all matching offices, delivery status, and postal division details.
+                Multiple post offices can share one PIN code. Enter a 6-digit PIN or switch to Location / Office to view all matching offices, delivery status, and postal division details.
               </AppText>
             </View>
           </AppCard>
@@ -236,6 +375,25 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     gap: spacing.md,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  modePill: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modePillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   examplesRow: {
     flexDirection: 'row',
