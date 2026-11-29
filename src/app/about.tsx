@@ -21,7 +21,7 @@ export default function AboutScreen() {
             About PostWise
           </AppText>
           <AppText variant="bodySmall" color={colors.textSecondary}>
-            Data integrity, verification scope, and open government data attribution.
+            Smart Postal Address Intelligence — Data integrity, verification scope, and open government data attribution.
           </AppText>
         </View>
 
