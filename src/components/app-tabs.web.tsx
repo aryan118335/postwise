@@ -6,26 +6,22 @@ import {
   type TabTriggerSlotProps,
   type TabListProps,
 } from 'expo-router/ui';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView } from 'expo-symbols';
 import { type ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { colors, layout, radius, shadows, spacing } from '@/constants/design-system';
 
-type TabIconConfig = {
-  ios: SFSymbol;
-  android: string;
-  web: string;
-};
+type SymbolViewName = ComponentProps<typeof SymbolView>['name'];
 
-const TAB_ICONS: Record<string, TabIconConfig> = {
+const TAB_ICONS = {
   index: { ios: 'house.fill', android: 'home', web: 'home' },
   search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
   verify: { ios: 'checkmark.shield.fill', android: 'verified_user', web: 'verified_user' },
   history: { ios: 'clock.fill', android: 'history', web: 'history' },
   about: { ios: 'info.circle.fill', android: 'info', web: 'info' },
-};
+} satisfies Record<string, SymbolViewName>;
 
 export default function AppTabs() {
   return (
@@ -60,7 +56,7 @@ export default function AppTabs() {
 
 type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & {
   ref?: ComponentProps<typeof Pressable>['ref'];
-  icon: TabIconConfig;
+  icon: SymbolViewName;
 };
 
 export function TabButton({ children, isFocused, icon, ...props }: TabButtonProps) {
@@ -77,7 +73,7 @@ export function TabButton({ children, isFocused, icon, ...props }: TabButtonProp
         pressed && styles.pressed,
       ]}>
       <SymbolView
-        name={{ ios: icon.ios, android: icon.android, web: icon.web }}
+        name={icon}
         size={16}
         tintColor={activeColor}
       />

@@ -38,7 +38,7 @@ export default function SearchScreen() {
 
     if (recordHistory && searchResult.found) {
       const firstRecord = searchResult.records[0];
-      saveSearchHistoryItem({
+      void saveSearchHistoryItem({
         type: 'pin_search',
         query: searchResult.normalizedQuery || trimmed,
         pincode: searchResult.pincode ?? firstRecord?.pincode,

@@ -17,7 +17,7 @@ export interface HistoryItemCardData {
   officeName?: string;
   officeCount?: number;
   verificationStatus?: VerificationBadgeStatus;
-  timestamp: string;
+  timestamp: number | string;
 }
 
 export interface HistoryItemCardProps {
@@ -26,10 +26,10 @@ export interface HistoryItemCardProps {
   onDelete?: () => void;
 }
 
-function formatTimestamp(iso: string): string {
-  const date = new Date(iso);
+function formatTimestamp(value: number | string): string {
+  const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return iso;
+    return String(value);
   }
   return date.toLocaleString('en-IN', {
     day: 'numeric',

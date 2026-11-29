@@ -19,13 +19,14 @@ import type { SearchHistoryItem } from '@/types/verification';
 export default function HistoryScreen() {
   const [items, setItems] = useState<SearchHistoryItem[]>([]);
 
-  const refreshHistory = useCallback(() => {
-    setItems(listSearchHistory());
+  const refreshHistory = useCallback(async () => {
+    const loaded = await listSearchHistory();
+    setItems(loaded);
   }, []);
 
   useFocusEffect(
     useCallback(() => {
-      refreshHistory();
+      void refreshHistory();
     }, [refreshHistory])
   );
 
@@ -49,14 +50,14 @@ export default function HistoryScreen() {
     });
   };
 
-  const handleDeleteItem = (id: string) => {
-    deleteSearchHistoryItem(id);
-    refreshHistory();
+  const handleDeleteItem = async (id: string) => {
+    await deleteSearchHistoryItem(id);
+    await refreshHistory();
   };
 
-  const handleClearAll = () => {
-    clearSearchHistory();
-    refreshHistory();
+  const handleClearAll = async () => {
+    await clearSearchHistory();
+    await refreshHistory();
   };
 
   return (
@@ -77,7 +78,9 @@ export default function HistoryScreen() {
               title="Clear All"
               variant="ghost"
               size="small"
-              onPress={handleClearAll}
+              onPress={() => {
+                void handleClearAll();
+              }}
             />
           ) : null}
         </View>
@@ -89,7 +92,9 @@ export default function HistoryScreen() {
                 key={item.id}
                 item={item}
                 onPress={() => handleOpenItem(item)}
-                onDelete={() => handleDeleteItem(item.id)}
+                onDelete={() => {
+                  void handleDeleteItem(item.id);
+                }}
               />
             ))}
           </View>

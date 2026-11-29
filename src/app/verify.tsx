@@ -55,7 +55,7 @@ export default function VerifyScreen() {
     });
     setResult(verification);
 
-    saveSearchHistoryItem({
+    void saveSearchHistoryItem({
       type: 'address_verify',
       query: verification.normalizedPincode ?? trimmedPin,
       pincode: verification.normalizedPincode ?? undefined,

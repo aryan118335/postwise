@@ -1,4 +1,5 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView } from 'expo-symbols';
+import { type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
@@ -11,13 +12,14 @@ export interface VerificationBadgeProps {
   compact?: boolean;
 }
 
+type SymbolViewName = ComponentProps<typeof SymbolView>['name'];
+
 interface StatusStyleConfig {
   label: string;
   backgroundColor: string;
   borderColor: string;
   textColor: string;
-  iosIcon: SFSymbol;
-  androidIcon: string;
+  icon: SymbolViewName;
 }
 
 const STATUS_CONFIG: Record<VerificationBadgeStatus, StatusStyleConfig> = {
@@ -26,32 +28,28 @@ const STATUS_CONFIG: Record<VerificationBadgeStatus, StatusStyleConfig> = {
     backgroundColor: colors.successLight,
     borderColor: colors.success,
     textColor: colors.success,
-    iosIcon: 'checkmark.circle.fill',
-    androidIcon: 'check_circle',
+    icon: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
   },
   partial_match: {
     label: 'Partial Match',
     backgroundColor: colors.warningLight,
     borderColor: colors.warning,
     textColor: colors.warning,
-    iosIcon: 'exclamationmark.triangle.fill',
-    androidIcon: 'warning',
+    icon: { ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' },
   },
   mismatch: {
     label: 'Mismatch',
     backgroundColor: colors.errorLight,
     borderColor: colors.error,
     textColor: colors.error,
-    iosIcon: 'xmark.circle.fill',
-    androidIcon: 'cancel',
+    icon: { ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' },
   },
   unknown: {
     label: 'Unverified',
     backgroundColor: colors.surfaceSecondary,
     borderColor: colors.borderStrong,
     textColor: colors.textSecondary,
-    iosIcon: 'questionmark.circle.fill',
-    androidIcon: 'help',
+    icon: { ios: 'questionmark.circle.fill', android: 'help', web: 'help' },
   },
 };
 
@@ -71,7 +69,7 @@ export function VerificationBadge({ status, compact = false }: VerificationBadge
         },
       ]}>
       <SymbolView
-        name={{ ios: config.iosIcon, android: config.androidIcon, web: config.androidIcon }}
+        name={config.icon}
         size={compact ? 12 : 14}
         tintColor={config.textColor}
       />
