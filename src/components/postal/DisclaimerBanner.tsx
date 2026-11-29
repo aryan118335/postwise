@@ -24,7 +24,8 @@ export function DisclaimerBanner({
 
   return (
     <View
-      accessibilityRole="note"
+      accessible
+      accessibilityLabel={`${title}. ${text}`}
       style={[
         styles.container,
         {
