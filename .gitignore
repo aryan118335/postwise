@@ -161,3 +161,6 @@ vite.config.ts.timestamp-*
 
 expo-env.d.ts
 # @end expo-cli
+# Expo local development files and cache
+.expo/
+web-build/
