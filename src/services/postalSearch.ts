@@ -63,11 +63,11 @@ export function validatePincode(input: string): PostalValidationResult {
       officeCount: 0,
       records: [],
       errorCode: 'EMPTY',
-      errorMessage: 'Please enter a 6-digit Indian PIN code.',
+      errorMessage: 'PIN code is required. Please enter a 6-digit Indian PIN code.',
     };
   }
 
-  if (!/^\d{6}$/.test(normalizedPin)) {
+  if (/[^0-9]/.test(normalizedPin)) {
     return {
       input,
       normalizedPin,
@@ -76,7 +76,33 @@ export function validatePincode(input: string): PostalValidationResult {
       officeCount: 0,
       records: [],
       errorCode: 'INVALID_FORMAT',
-      errorMessage: 'PIN code must be exactly 6 numeric digits (e.g., 110001).',
+      errorMessage: 'PIN code must contain only numeric digits (0-9). Alphabetic characters are not allowed.',
+    };
+  }
+
+  if (normalizedPin.length < 6) {
+    return {
+      input,
+      normalizedPin,
+      isValidFormat: false,
+      existsInDataset: false,
+      officeCount: 0,
+      records: [],
+      errorCode: 'INVALID_FORMAT',
+      errorMessage: 'Incomplete PIN code. Please enter all 6 digits (e.g., 110001).',
+    };
+  }
+
+  if (normalizedPin.length > 6) {
+    return {
+      input,
+      normalizedPin,
+      isValidFormat: false,
+      existsInDataset: false,
+      officeCount: 0,
+      records: [],
+      errorCode: 'INVALID_FORMAT',
+      errorMessage: 'Invalid PIN code length. PIN code must be exactly 6 digits.',
     };
   }
 
@@ -104,7 +130,7 @@ export function validatePincode(input: string): PostalValidationResult {
       officeCount: 0,
       records: [],
       errorCode: 'NOT_FOUND',
-      errorMessage: `PIN code ${normalizedPin} was not found in the offline PostWise dataset.`,
+      errorMessage: 'No matching postal records.',
     };
   }
 

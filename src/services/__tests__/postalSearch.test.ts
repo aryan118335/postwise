@@ -92,20 +92,73 @@ it('validatePincode validates known 6-digit PIN codes and normalizes whitespace'
   assertEqual(res.errorCode, undefined, 'errorCode should be undefined');
 });
 
-it('validatePincode rejects empty inputs', () => {
-  const res = validatePincode('   ');
-  assertEqual(res.isValidFormat, false, 'empty input format should be invalid');
-  assertEqual(res.existsInDataset, false, 'empty input should not exist');
-  assertEqual(res.errorCode, 'EMPTY', 'errorCode should be EMPTY');
-  assert(Boolean(res.errorMessage), 'errorMessage should be present');
+it('validatePincode rejects empty inputs with required-field message', () => {
+  for (const empty of ['', '   ']) {
+    const res = validatePincode(empty);
+    assertEqual(res.isValidFormat, false, 'empty input format should be invalid');
+    assertEqual(res.existsInDataset, false, 'empty input should not exist');
+    assertEqual(res.errorCode, 'EMPTY', 'errorCode should be EMPTY');
+    assert(
+      Boolean(res.errorMessage?.toLowerCase().includes('required')),
+      'errorMessage should indicate PIN code is required'
+    );
+  }
 });
 
-it('validatePincode rejects non-6-digit or non-numeric inputs', () => {
-  for (const bad of ['1100', '1100012', '11000a', 'abcdef']) {
-    const res = validatePincode(bad);
-    assertEqual(res.isValidFormat, false, `Expected invalid format for ${bad}`);
-    assertEqual(res.existsInDataset, false, `Expected existsInDataset=false for ${bad}`);
-    assertEqual(res.errorCode, 'INVALID_FORMAT', `Expected INVALID_FORMAT for ${bad}`);
+it('validatePincode rejects 3-digit and 5-digit inputs with incomplete PIN message', () => {
+  for (const shortPin of ['413', '12345']) {
+    const res = validatePincode(shortPin);
+    assertEqual(res.isValidFormat, false, `Expected invalid format for ${shortPin}`);
+    assertEqual(res.existsInDataset, false, `Expected existsInDataset=false for ${shortPin}`);
+    assertEqual(res.errorCode, 'INVALID_FORMAT', `Expected INVALID_FORMAT for ${shortPin}`);
+    assert(
+      Boolean(res.errorMessage?.toLowerCase().includes('incomplete')),
+      `Expected incomplete message for ${shortPin}, got: ${res.errorMessage}`
+    );
+  }
+});
+
+it('validatePincode rejects alphabetic inputs with numeric-only message', () => {
+  for (const alphaPin of ['ABCDEF', '11000a', '11000A']) {
+    const res = validatePincode(alphaPin);
+    assertEqual(res.isValidFormat, false, `Expected invalid format for ${alphaPin}`);
+    assertEqual(res.existsInDataset, false, `Expected existsInDataset=false for ${alphaPin}`);
+    assertEqual(res.errorCode, 'INVALID_FORMAT', `Expected INVALID_FORMAT for ${alphaPin}`);
+    assert(
+      Boolean(res.errorMessage?.toLowerCase().includes('alphabetic') || res.errorMessage?.toLowerCase().includes('numeric')),
+      `Expected alphabetic/numeric message for ${alphaPin}, got: ${res.errorMessage}`
+    );
+  }
+});
+
+it('validatePincode rejects 7-digit inputs with invalid-length message', () => {
+  const res = validatePincode('1234567');
+  assertEqual(res.isValidFormat, false, 'Expected invalid format for 1234567');
+  assertEqual(res.existsInDataset, false, 'Expected existsInDataset=false for 1234567');
+  assertEqual(res.errorCode, 'INVALID_FORMAT', 'Expected INVALID_FORMAT for 1234567');
+  assert(
+    Boolean(res.errorMessage?.toLowerCase().includes('length') || res.errorMessage?.toLowerCase().includes('exactly 6')),
+    `Expected length message for 1234567, got: ${res.errorMessage}`
+  );
+});
+
+it('lookupByPincode returns all matching offices for five genuine dataset PINs', () => {
+  const expectedPins: { pin: string; minOffices: number; district: string; state: string }[] = [
+    { pin: '110001', minOffices: 5, district: 'New Delhi', state: 'Delhi' },
+    { pin: '400001', minOffices: 3, district: 'Mumbai', state: 'Maharashtra' },
+    { pin: '411001', minOffices: 2, district: 'Pune', state: 'Maharashtra' },
+    { pin: '560001', minOffices: 3, district: 'Bengaluru Urban', state: 'Karnataka' },
+    { pin: '600001', minOffices: 3, district: 'Chennai', state: 'Tamil Nadu' },
+  ];
+
+  for (const item of expectedPins) {
+    const res = lookupByPincode(item.pin);
+    assertEqual(res.found, true, `${item.pin} should be found`);
+    assertEqual(res.pincode, item.pin, `pincode should be ${item.pin}`);
+    assertEqual(res.district, item.district, `district should be ${item.district}`);
+    assertEqual(res.state, item.state, `state should be ${item.state}`);
+    assert(res.totalCount >= item.minOffices, `${item.pin} should return >= ${item.minOffices} offices`);
+    assertEqual(res.records.length, res.totalCount, `${item.pin} records length should match totalCount`);
   }
 });
 
@@ -121,6 +174,7 @@ it('validatePincode returns NOT_FOUND without inventing records for unknown vali
   assertEqual(res.isValidFormat, true, '999999 format should be valid');
   assertEqual(res.existsInDataset, false, '999999 should not exist in dataset');
   assertEqual(res.errorCode, 'NOT_FOUND', 'errorCode should be NOT_FOUND');
+  assertEqual(res.errorMessage, 'No matching postal records.', 'errorMessage should match');
   assertEqual(res.officeCount, 0, 'officeCount should be 0');
   assertEqual(res.records.length, 0, 'records should be empty');
 });
@@ -143,7 +197,7 @@ it('lookupByPincode returns empty results and error for unknown PIN', () => {
   assertEqual(res.found, false, '987654 should not be found');
   assertEqual(res.totalCount, 0, 'totalCount should be 0');
   assertEqual(res.records.length, 0, 'records should be empty');
-  assert(Boolean(res.error?.includes('987654')), 'error should mention 987654');
+  assertEqual(res.error, 'No matching postal records.', 'error should be No matching postal records.');
 });
 
 it('normalizes text and PIN inputs consistently', () => {
