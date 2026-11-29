@@ -341,11 +341,17 @@ export async function runAddressVerificationTests(): Promise<{
   return { passed: tests.length, tests };
 }
 
-// Allow direct execution in Node
+// Allow direct execution in Node without requiring @types/node
+const nodeProcess = (
+  globalThis as {
+    process?: { argv?: string[]; exit?: (code: number) => void };
+  }
+).process;
+
 const isDirectRun =
-  typeof process !== 'undefined' &&
-  Array.isArray(process.argv) &&
-  process.argv.some((arg) => arg.includes('addressVerification.test'));
+  nodeProcess !== undefined &&
+  Array.isArray(nodeProcess.argv) &&
+  nodeProcess.argv.some((arg) => arg.includes('addressVerification.test'));
 
 if (isDirectRun) {
   runAddressVerificationTests()
@@ -357,8 +363,6 @@ if (isDirectRun) {
     })
     .catch((err: unknown) => {
       console.error('FAIL:', err);
-      if (typeof process !== 'undefined') {
-        process.exit(1);
-      }
+      nodeProcess?.exit?.(1);
     });
 }
