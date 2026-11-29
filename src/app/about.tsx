@@ -1,5 +1,5 @@
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { DisclaimerBanner } from '@/components/postal';
 import { AppCard } from '@/components/ui/AppCard';
@@ -10,6 +10,8 @@ import { getPostalDataStats } from '@/services/postalSearch';
 
 export default function AboutScreen() {
   const stats = getPostalDataStats();
+  const { width } = useWindowDimensions();
+  const isNarrowScreen = width < 380;
 
   return (
     <ScreenContainer scrollable>
@@ -58,7 +60,7 @@ export default function AboutScreen() {
                 size={20}
                 tintColor={colors.primaryBlue}
               />
-              <AppText variant="subheading" weight="bold">
+              <AppText variant="subheading" weight="bold" style={styles.sectionTitleText}>
                 Data Sources & GODL-India Attribution
               </AppText>
             </View>
@@ -68,13 +70,29 @@ export default function AboutScreen() {
             </AppText>
 
             <View style={styles.metaBox}>
-              <InfoRow label="Dataset Source" value={stats.source} />
-              <InfoRow label="License" value={stats.license} />
-              <InfoRow label="Last Updated" value={stats.lastUpdated} />
-              <InfoRow label="Total Post Offices" value={String(stats.totalRecords)} />
-              <InfoRow label="Unique PIN Codes" value={String(stats.uniquePincodes)} />
-              <InfoRow label="States & UTs Covered" value={String(stats.totalStates)} />
-              <InfoRow label="Districts Covered" value={String(stats.totalDistricts)} />
+              <InfoRow label="Dataset Source" value={stats.source} stacked={isNarrowScreen} />
+              <InfoRow label="License" value={stats.license} stacked={isNarrowScreen} />
+              <InfoRow label="Last Updated" value={stats.lastUpdated} stacked={isNarrowScreen} />
+              <InfoRow
+                label="Total Post Offices"
+                value={String(stats.totalRecords)}
+                stacked={isNarrowScreen}
+              />
+              <InfoRow
+                label="Unique PIN Codes"
+                value={String(stats.uniquePincodes)}
+                stacked={isNarrowScreen}
+              />
+              <InfoRow
+                label="States & UTs Covered"
+                value={String(stats.totalStates)}
+                stacked={isNarrowScreen}
+              />
+              <InfoRow
+                label="Districts Covered"
+                value={String(stats.totalDistricts)}
+                stacked={isNarrowScreen}
+              />
             </View>
 
             <AppText variant="caption" color={colors.textSecondary}>
@@ -87,13 +105,26 @@ export default function AboutScreen() {
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({
+  label,
+  value,
+  stacked = false,
+}: {
+  label: string;
+  value: string;
+  stacked?: boolean;
+}) {
   return (
-    <View style={styles.infoRow}>
-      <AppText variant="caption" color={colors.textSecondary}>
+    <View style={[styles.infoRow, stacked && styles.infoRowStacked]}>
+      <AppText variant="caption" color={colors.textSecondary} style={styles.infoLabel}>
         {label}
       </AppText>
-      <AppText variant="caption" weight="semibold" color={colors.textPrimary}>
+      <AppText
+        variant="caption"
+        weight="semibold"
+        color={colors.textPrimary}
+        align={stacked ? 'left' : 'right'}
+        style={[styles.infoValue, stacked && styles.infoValueStacked]}>
         {value}
       </AppText>
     </View>
@@ -116,6 +147,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  sectionTitleText: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
   metaBox: {
     backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,
@@ -125,7 +161,25 @@ const styles = StyleSheet.create({
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.md,
+    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  infoRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: spacing.xs,
+  },
+  infoLabel: {
+    flexShrink: 0,
+  },
+  infoValue: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  infoValueStacked: {
+    flex: 0,
+    width: '100%',
   },
 });
