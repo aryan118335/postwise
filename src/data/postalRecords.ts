@@ -1,4 +1,4 @@
-import type { PostOfficeRecord } from '@/types/postal';
+import type { PostOfficeRecord } from '../types/postal';
 
 /**
  * Curated Indian Postal PIN-Code Dataset

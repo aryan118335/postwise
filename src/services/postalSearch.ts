@@ -1,11 +1,11 @@
-import { POSTAL_DATASET_METADATA, POSTAL_RECORDS } from '@/data/postalRecords';
+import { POSTAL_DATASET_METADATA, POSTAL_RECORDS } from '../data/postalRecords';
 import type {
   OfficeType,
   PinSearchResult,
   PostalDataStats,
   PostalValidationResult,
   PostOfficeRecord,
-} from '@/types/postal';
+} from '../types/postal';
 
 /**
  * Index of PIN code -> all post offices sharing that PIN code.
